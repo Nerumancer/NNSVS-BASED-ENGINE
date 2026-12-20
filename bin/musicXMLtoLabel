@@ -1,0 +1,9 @@
+#!/bin/sh
+# MusicXML to HTS labels, with the command line Neutron expects from NEUTRINO.
+set -eu
+. "$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)/_env.sh"
+if [ "${1:-}" = "--setup" ]; then
+    engine_ensure_env
+    exit $?
+fi
+engine_run nnsvs_engine.musicxml2label "$@"
