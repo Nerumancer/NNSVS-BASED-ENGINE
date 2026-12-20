@@ -1,0 +1,80 @@
+name: Release
+
+# Neutron downloads nnsvs-engine.zip from the latest release of this repo.
+# Push a tag such as v0.1.0 to publish a release, or run this workflow by hand.
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          version=$(python3 -c "import re; print(re.search(r'__version__ = \"([^\"]+)\"', open('nnsvs_engine/__init__.py').read()).group(1))")
+          echo "tag: $tag, package: $version"
+          if [ "$tag" != "$version" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match nnsvs_engine.__version__ ($version)"
+            exit 1
+          fi
+
+      - name: Make sure the vendored NNSVS package is present
+        run: |
+          if [ ! -f vendor/nnsvs/__init__.py ]; then
+            echo "vendor/nnsvs is missing; fetching NNSVS 0.1.2.dev0 from upstream"
+            curl -LsSf -o /tmp/nnsvs.tar.gz \
+              https://github.com/nnsvs/nnsvs/archive/4415519486422e01df875f2a8afd69aed76286dc.tar.gz
+            tar xzf /tmp/nnsvs.tar.gz -C /tmp
+            rm -rf vendor/nnsvs
+            cp -r /tmp/nnsvs-4415519486422e01df875f2a8afd69aed76286dc/nnsvs vendor/nnsvs
+            find vendor/nnsvs -name __pycache__ -type d -prune -exec rm -rf {} +
+          fi
+
+      - name: Build the engine archive
+        run: |
+          # Files pushed through the GitHub API have no executable bit; set it
+          # here so git archive stores the launchers as 755.
+          chmod +x bin/neutrino bin/musicXMLtoLabel bin/setup.sh bin/_env.sh
+          git -c user.name=release -c user.email=release@users.noreply.github.com \
+              commit -am "release: restore launcher executable bits" --allow-empty
+          git archive --format=zip -o nnsvs-engine.zip HEAD
+          unzip -l nnsvs-engine.zip | head -30
+
+      - name: Smoke-test the archive
+        run: |
+          mkdir -p /tmp/engine && cd /tmp/engine
+          unzip -q "$GITHUB_WORKSPACE/nnsvs-engine.zip"
+          test -x bin/neutrino
+          test -x bin/musicXMLtoLabel
+          test -x bin/setup.sh
+          test -f vendor/nnsvs/__init__.py
+          sh -n bin/neutrino bin/musicXMLtoLabel bin/setup.sh
+          python3 -m py_compile nnsvs_engine/*.py
+          python3 - "$GITHUB_WORKSPACE/nnsvs-engine.zip" <<'EOF'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          info = {i.filename: i.external_attr >> 16 for i in z.infolist()}
+          for name in ("bin/neutrino", "bin/musicXMLtoLabel", "bin/setup.sh", "bin/_env.sh"):
+              mode = info.get(name, 0)
+              assert mode & 0o111, f"{name} is not executable in the zip (mode {mode:o})"
+          print("archive OK:", len(info), "entries")
+          EOF
+
+      - name: Publish the release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: nnsvs-engine.zip
+          generate_release_notes: true
