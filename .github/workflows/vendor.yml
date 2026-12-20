@@ -1,0 +1,41 @@
+name: Sync vendored NNSVS
+
+# vendor/nnsvs holds upstream NNSVS 0.1.2.dev0.  When the folder is missing
+# (for example on a repository filled through the GitHub API, which cannot
+# carry the whole upstream tree in one commit), this workflow fetches the
+# pinned upstream commit, puts the package in vendor/nnsvs and commits it.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  vendor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vendor NNSVS 0.1.2.dev0
+        run: |
+          if [ -f vendor/nnsvs/__init__.py ]; then
+            echo "vendor/nnsvs is already in the repository"
+            exit 0
+          fi
+          curl -LsSf -o /tmp/nnsvs.tar.gz \
+            https://github.com/nnsvs/nnsvs/archive/4415519486422e01df875f2a8afd69aed76286dc.tar.gz
+          tar xzf /tmp/nnsvs.tar.gz -C /tmp
+          src=/tmp/nnsvs-4415519486422e01df875f2a8afd69aed76286dc
+          rm -rf vendor/nnsvs
+          cp -r "$src/nnsvs" vendor/nnsvs
+          find vendor/nnsvs -name __pycache__ -type d -prune -exec rm -rf {} +
+          cp "$src/LICENSE" vendor/LICENSE.nnsvs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add vendor
+          git commit -m "Sync vendored NNSVS 0.1.2.dev0 from upstream"
+          git push
