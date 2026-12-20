@@ -1,0 +1,20 @@
+# Python packages for the NNSVS-based engine (Python 3.12).
+# torch is installed by the setup script: CPU build on Linux and Windows,
+# PyPI build on macOS.
+numpy==1.26.4
+scipy==1.17.1
+cython==3.3.2
+setuptools<81
+h5py==3.16.0
+hydra-core==1.3.8
+hydra-colorlog==1.2.0
+librosa==0.11.0
+pysptk==1.0.1
+pyworld==0.3.5
+tensorboard==2.22.0
+nnmnkwii==0.1.3
+pysinsy==0.0.5
+pyloudnorm==0.2.0
+joblib==1.6.0
+tqdm==4.70.2
+omegaconf==2.3.1
