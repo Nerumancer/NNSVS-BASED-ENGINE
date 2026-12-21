@@ -80,11 +80,14 @@ NVIDIA GPU, install a CUDA build into the engine environment:
 
 ```sh
 bin/neutrino --setup
-venv/bin/python -m pip install --index-url https://download.pytorch.org/whl/cu128 torch==2.16.0
+venv/bin/python -m pip install torch==2.16.0
 ```
 
-(Use the wheel index that matches your driver; `cu128` works for RTX 50
-series cards.  CPU rendering works without this.)
+On Linux, torch 2.16.0 from PyPI bundles CUDA 13.2 and runs on current
+NVIDIA drivers.  For another CUDA version, use the matching wheel index
+from <https://pytorch.org/get-started/locally/> and drop or adjust the
+version pin: the indexes keep only recent releases.  CPU rendering works
+without this.
 
 ## Install a model in Neutron
 

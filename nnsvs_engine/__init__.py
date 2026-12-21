@@ -7,4 +7,4 @@ drives:
 * ``nnsvs_engine.neutrino`` -- render labels with a packed NNSVS model
 """
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
