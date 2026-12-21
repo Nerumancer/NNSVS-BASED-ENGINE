@@ -197,6 +197,13 @@ def main(argv: list[str] | None = None) -> int:
 
         pcm = np.asarray(wav)
         if pcm.dtype != np.int16:
+            # WORLD output can pass +-1.0 slightly; postprocess_waveform then
+            # returns the waveform as float instead of int16 (up to 10.0).
+            # Scale it to int16 range and keep a peak above 1.0 inside it.
+            pcm = np.asarray(pcm, dtype=np.float64)
+            peak = float(np.max(np.abs(pcm))) if pcm.size else 0.0
+            if peak <= 10.0:
+                pcm = pcm * (32767.0 / max(peak, 1.0))
             pcm = np.clip(pcm, -32768, 32767).astype(np.int16)
         parent = os.path.dirname(os.path.abspath(args.wav_out))
         if parent:
